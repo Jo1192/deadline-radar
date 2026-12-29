@@ -1,1 +1,54 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deadline Radar</title><style>body{font-family:system-ui;margin:0;background:#0f172a;color:#e2e8f0}main{max-width:900px;margin:auto;padding:32px 18px}h1{font-size:44px;margin:0}.sub{color:#94a3b8}textarea,button{font:inherit;border-radius:10px;padding:12px}textarea{width:100%;box-sizing:border-box;min-height:180px}button{background:#38bdf8;border:0;cursor:pointer;font-weight:700;margin:8px 6px 8px 0}.card{background:#1e293b;padding:18px;margin:14px 0;border-radius:14px}.score{font-size:42px;font-weight:800}li{margin:6px 0}</style></head><body><main><h1>Deadline Radar</h1><p class="sub">Paste a contest, grant, scholarship, or hackathon announcement. Deadline Radar extracts the deadline, flags hidden costs and eligibility limits, scores risk 0-100, and creates a calendar reminder with a one-day alarm. Everything runs locally in your browser.</p><textarea id="input" placeholder="Paste the full announcement here..."></textarea><br><button id="scan">Analyze announcement</button><button id="sample">Load sample</button><button id="ics" disabled>Download calendar reminder (.ics)</button><section id="out"></section></main><script>const $=id=>document.getElementById(id);let found=null;const months={january:0,february:1,march:2,april:3,may:4,june:5,july:6,august:7,september:8,october:9,november:10,december:11,jan:0,feb:1,mar:2,apr:3,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};function findDate(t){let m=t.match(/20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]/);if(m)return new Date(m[0]+'T23:59:00');m=t.toLowerCase().match(/(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)[ ]+([0-9]{1,2}),?[ ]+(20[0-9][0-9])/);if(m)return new Date(+m[3],months[m[1]],+m[2],23,59);m=t.match(/([0-9]{1,2})[/]([0-9]{1,2})[/](20[0-9][0-9])/);if(m)return new Date(+m[3],+m[1]-1,+m[2],23,59);return null}function hits(t,words){let low=t.toLowerCase();return words.filter(w=>low.includes(w))}function analyze(){let t=$('input').value;localStorage.setItem('deadline-radar-announcement',t);found=findDate(t);let costs=hits(t,['entry fee','registration fee','deposit','paid','payment','purchase required','travel not covered','accommodation not covered','non-refundable']);let elig=hits(t,['students only','must be 18','age limit','citizens only','residents only','enrolled','not eligible','invitation only']);let risk=hits(t,['no prize','exposure','rights to your submission','perpetual license','we may cancel','subject to change','final and binding']);let days=found?Math.ceil((found-new Date())/864e5):null;let score=10+costs.length*18+elig.length*10+risk.length*12+(found?0:25)+(days!==null&&days<0?35:days!==null&&days<=2?20:0);score=Math.min(100,score);let verdict=score>=65?'SKIP or verify carefully before investing time':score>=35?'CAUTION - check the flagged terms first':'GO - looks reasonable, still confirm official rules';let list=a=>a.length?a.map(x=>'<li>'+x+'</li>').join(''):'<li>None detected</li>';$('out').innerHTML='<article class="card"><div class="score">'+score+'/100 risk</div><h2>'+verdict+'</h2><p><b>Deadline:</b> '+(found?found.toLocaleString()+' ('+days+' day(s) remaining)':'Not found - check the announcement manually')+'</p><h3>Hidden-cost signals</h3><ul>'+list(costs)+'</ul><h3>Eligibility limits</h3><ul>'+list(elig)+'</ul><h3>Other risk signals</h3><ul>'+list(risk)+'</ul><p>Heuristic screening only - always verify the official rules before submitting.</p></article>';$('ics').disabled=!found}$('scan').onclick=analyze;$('sample').onclick=()=>{let d=new Date(Date.now()+5*864e5);$('input').value='Student Innovation Challenge. Submit by '+d.toISOString().slice(0,10)+'. Students only. A refundable deposit and entry fee apply. Travel not covered.';analyze()};$('ics').onclick=()=>{if(!found)return;let fmt=d=>d.toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';let ics=['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:'+Date.now()+'@deadline-radar','DTSTAMP:'+fmt(new Date()),'DTSTART:'+fmt(found),'SUMMARY:Deadline Radar deadline','BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:Deadline tomorrow','END:VALARM','END:VEVENT','END:VCALENDAR'].join(String.fromCharCode(13)+String.fromCharCode(10));let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='deadline-radar.ics';a.click()};$('input').value=localStorage.getItem('deadline-radar-announcement')||'';if($('input').value)analyze();</script></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deadline Radar — is this contest really free?</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+textarea{width:100%;height:160px}button{padding:.6rem 1.2rem;font-size:1rem;cursor:pointer}
+#out{border:1px solid #888;border-radius:8px;padding:1rem;margin-top:1rem;display:none}
+.score{font-size:2.2rem;font-weight:700}.trap{color:#b00020}
+</style></head><body>
+<h1>Deadline Radar</h1>
+<p>Paste any contest, hackathon, or giveaway announcement. Radar flags hidden costs
+(deposit, fees, KYC, trading volume, purchases, credit-card/subscription and referral
+traps, instant-withdrawal scams), extracts the
+deadline, scores how safe it is to enter, and exports a calendar reminder. Everything runs
+locally in your browser — nothing is uploaded.</p>
+<p>Try a sample:
+<button data-sample="free">Honest free hackathon</button>
+<button data-sample="trap">Hidden-cost giveaway</button>
+<button data-sample="closed">Already closed</button></p>
+<label>Contest title <input id="title" value="My contest" style="width:60%"></label>
+<textarea id="text" placeholder="Paste the announcement here…"></textarea>
+<p><button id="go">Analyze</button> <button id="ics" disabled>Download calendar reminder (.ics)</button>
+<button id="copy" disabled>Copy summary</button></p>
+<div id="out"></div>
+<script src="radar.js"></script>
+<script>
+var SAMPLES={
+ free:"Free online hackathon for students. No deposit, no entry fee, no KYC. Submit your project before January 17, 2027 at 5:00 PM.",
+ trap:"Win $10,000 USDT! Just deposit $100, complete KYC identity verification, and trade at least $500. Instant withdrawal guaranteed!",
+ closed:"Free entry giveaway. Deadline December 1, 2026. Winners announced soon."};
+document.querySelectorAll('[data-sample]').forEach(function(b){
+  b.onclick=function(){document.getElementById('text').value=SAMPLES[b.dataset.sample];
+    document.getElementById('go').click();};});
+var last=null;
+document.getElementById('go').onclick=function(){
+  var r=DeadlineRadar.analyze(document.getElementById('text').value); last=r;
+  var o=document.getElementById('out'); o.style.display='block';
+  o.innerHTML='<div class="score">'+r.score+'/100</div><strong>'+r.verdict+'</strong>'+
+    (r.deadline?'<p>Deadline: '+new Date(r.deadline).toLocaleString()+' ('+r.daysLeft+' days left)</p>':'<p>No deadline found in text.</p>')+
+    (r.traps.length?'<p class="trap">Hidden costs: '+r.traps.map(function(t){return t.label}).join('; ')+'</p>':'<p>No hidden-cost markers found.</p>')+
+    '<ol>'+r.checklist.map(function(c){return '<li>'+c+'</li>'}).join('')+'</ol>';
+  document.getElementById('ics').disabled=!r.deadline;
+  document.getElementById('copy').disabled=false;
+};
+document.getElementById('copy').onclick=function(){
+  navigator.clipboard.writeText(DeadlineRadar.summary(document.getElementById('title').value,last));
+  this.textContent='Copied!'; var b=this; setTimeout(function(){b.textContent='Copy summary';},1500);
+};
+document.getElementById('ics').onclick=function(){
+  var blob=new Blob([DeadlineRadar.toICS(document.getElementById('title').value,last.deadline)],{type:'text/calendar'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='deadline.ics';a.click();
+};
+</script></body></html>
